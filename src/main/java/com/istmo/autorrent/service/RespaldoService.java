@@ -102,13 +102,18 @@ public final class RespaldoService {
             proceso.redirectInput(archivo.toFile());
             proceso.redirectOutput(ProcessBuilder.Redirect.DISCARD);
             proceso.redirectError(errores.toFile());
-            int codigo = ejecutar(proceso);
+            int codigo;
+            try { codigo = ejecutar(proceso); }
+            catch (IOException exception) {
+                throw new RespaldoException("No se pudo iniciar mysql.exe. Indica su ruta completa en 'Ejecutable mysql' o agrégalo al PATH. No comenzó la importación.");
+            }
             if (codigo != 0) {
                 LOG.warning("mysql terminó con código " + codigo + " durante la restauración");
                 throw new RespaldoException("Falló la importación. El esquema de prueba puede haber quedado incompleto; no lo reutilices.");
             }
-        } catch (IOException | InterruptedException exception) {
-            throw new RespaldoException("No se pudo completar la importación. El destino puede haber quedado incompleto.");
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new RespaldoException("Se interrumpió la importación. El destino puede haber quedado incompleto; no lo reutilices.");
         } finally { Files.deleteIfExists(errores); }
         try (Connection connection = conexionPrueba()) {
             dao.verificar(connection, destino.esquema(), esperados);
